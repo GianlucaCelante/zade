@@ -701,6 +701,8 @@
       for (const p of pagine) {
         file.push({ path: p.path, sha: (await api("/blob", { method: "POST", body: JSON.stringify({ content: p.testo, encoding: "utf-8" }) })).sha });
       }
+      // foto e video sostituiti o tolti escono dal sito (restano nella storia del repository)
+      fileDaEliminare(PAGINE.map((p) => iniziali[p]), PAGINE.map((p) => scrivi(docs[p]))).forEach((path) => file.push({ path, sha: null }));
       base = (await api("/pubblica", { method: "POST", body: JSON.stringify({ base, files: file }) })).sha;
       pagine.forEach((p) => { iniziali[p.path] = scrivi(docs[p.path]); });
       esito = "Pubblicato: online tra un paio di minuti";

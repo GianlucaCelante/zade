@@ -107,11 +107,17 @@ async function gestisci(req, env) {
 
   if (rotta === "POST /pubblica") {
     const { base, files } = await req.json();
-    if (!/^[0-9a-f]{40}$/.test(base) || !Array.isArray(files) || !files.length || files.some((f) => !PERCORSI.test(f.path) || !/^[0-9a-f]{40}$/.test(f.sha))) {
+    if (!/^[0-9a-f]{40}$/.test(base) || !Array.isArray(files) || !files.length || files.some((f) => !PERCORSI.test(f.path) || !(f.sha === null ? f.path.startsWith("assets/") : /^[0-9a-f]{40}$/.test(f.sha)))) {
       throw new Errore(400, "Richiesta non valida.");
     }
     const commit = await gh(env, "/git/commits/" + base);
-    const albero = await gh(env, "/git/trees", { base_tree: commit.tree.sha, tree: files.map((f) => ({ path: f.path, mode: "100644", type: "blob", sha: f.sha })) });
+    let modifiche = files;
+    if (files.some((f) => f.sha === null)) {
+      // GitHub rifiuta di eliminare un percorso che non esiste
+      const presenti = new Set((await gh(env, "/git/trees/" + commit.tree.sha + "?recursive=1")).tree.map((f) => f.path));
+      modifiche = files.filter((f) => f.sha !== null || presenti.has(f.path));
+    }
+    const albero = await gh(env, "/git/trees", { base_tree: commit.tree.sha, tree: modifiche.map((f) => ({ path: f.path, mode: "100644", type: "blob", sha: f.sha })) });
     const nuovo = await gh(env, "/git/commits", { message: "Aggiornamento dei contenuti dal CMS", tree: albero.sha, parents: [base] });
     // senza force: se qualcuno ha pubblicato nel frattempo, GitHub rifiuta
     await gh(env, "/git/refs/heads/" + ramo, { sha: nuovo.sha }, "PATCH");

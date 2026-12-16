@@ -2,7 +2,7 @@
 // "Pubblica" riscrive i file nella cartella indicata: usate una copia del progetto.
 //   node tools/dev-server.mjs [cartella] [porta]     password di prova: prova-locale
 import http from "node:http";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, unlink, readdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -26,12 +26,17 @@ globalThis.fetch = async (indirizzo, o = {}) => {
   if (p.startsWith("/contents/")) return new Response(await readFile(path.join(radice, p.slice(10))));
   if (p === "/git/blobs") { const b = Buffer.from(corpo.content, corpo.encoding === "base64" ? "base64" : "utf8"); blob.set(sha(b), b); return json({ sha: sha(b) }); }
   if (p.startsWith("/git/commits/")) return json({ tree: { sha: commit.get(p.slice(13)).tree } });
+  if (p.startsWith("/git/trees/")) return json({ tree: (await readdir(radice, { recursive: true })).map((f) => ({ path: f.replaceAll("\\", "/") })) });
   if (p === "/git/trees") { const id = sha(JSON.stringify(corpo)); alberi.set(id, corpo.tree); return json({ sha: id }); }
   if (p === "/git/commits") { const id = sha(JSON.stringify(corpo) + Date.now()); commit.set(id, { tree: corpo.tree, padre: corpo.parents[0] }); return json({ sha: id }); }
   if (p === "/git/refs/heads/main") {
     const c = commit.get(corpo.sha);
     if (c.padre !== testa) return json({}, 422);
-    for (const f of alberi.get(c.tree)) { await writeFile(path.join(radice, f.path), blob.get(f.sha)); console.log("scritto", f.path); }
+    for (const f of alberi.get(c.tree)) {
+      const dove = path.join(radice, f.path);
+      if (f.sha === null) await unlink(dove); else await writeFile(dove, blob.get(f.sha));
+      console.log(f.sha === null ? "eliminato" : "scritto", f.path);
+    }
     testa = corpo.sha;
     return json({});
   }

@@ -8,6 +8,13 @@ usati dal JavaScript sono nel blocco `#dati-sito` di `index.html`.
 
 Il cliente li modifica da `/admin/`. Ogni pubblicazione è un commit: fate `git pull` prima di lavorare al codice.
 
+Alla pubblicazione, foto e video non più usati da nessuna pagina vengono tolti da `assets/`
+(restano recuperabili dalla storia di git).
+
+## Test
+
+    node --test tests/*.test.mjs
+
 ## Prova in locale
 "Pubblica" riscrive i file della cartella indicata, quindi usate una copia del progetto.
 
