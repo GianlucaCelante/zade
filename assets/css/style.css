@@ -792,3 +792,12 @@ a, button { touch-action: manipulation; -webkit-tap-highlight-color: transparent
 
 /* a 360 px il link all'informativa andava a capo fuori schermo */
 .link-piccolo { white-space: normal; }
+
+/* CMS: sezioni nascoste e foto aggiunte oltre quelle previste */
+[hidden] { display: none !important; }
+.f-x { grid-column: span 6; }
+.f-x .ph { aspect-ratio: 4 / 3; }
+.c-x { grid-column: span 4; }
+.c-x .ph { aspect-ratio: 4 / 3; }
+.c-x:nth-of-type(3n+1) { grid-column: 6 / span 4; }
+@media (max-width: 860px) { .f-x, .c-x, .c-x:nth-of-type(3n+1) { grid-column: 1; } }

@@ -425,6 +425,318 @@
   </div>
 </footer>
 
+<script type="application/json" id="dati-sito">
+{
+ "azienda": {
+  "telefono": "0422 779636",
+  "emailFurgoni": "info@zadeallestimenti.it",
+  "emailLavorazioni": "info@zadelavorazioni.it",
+  "via": "Via Alessandro Platone 13/A",
+  "cap": "31040",
+  "comune": "Nervesa della Battaglia",
+  "provincia": "TV",
+  "ragioneSociale": "ZADE SRL",
+  "piva": "05050320265"
+ },
+ "colori": {
+  "ral-7016": {
+   "corto": "7016 antracite",
+   "nome": "RAL 7016 grigio antracite",
+   "c": "#383e42"
+  },
+  "ral-9010": {
+   "corto": "9010 bianco",
+   "nome": "RAL 9010 bianco puro",
+   "c": "#f1ede1"
+  },
+  "ral-7035": {
+   "corto": "7035 grigio luce",
+   "nome": "RAL 7035 grigio luce",
+   "c": "#cbd0cc"
+  },
+  "ral-8017": {
+   "corto": "8017 marrone",
+   "nome": "RAL 8017 marrone cioccolato",
+   "c": "#45322e"
+  },
+  "ral-6005": {
+   "corto": "6005 verde",
+   "nome": "RAL 6005 verde muschio",
+   "c": "#114232"
+  },
+  "ral-3000": {
+   "corto": "3000 rosso",
+   "nome": "RAL 3000 rosso fuoco",
+   "c": "#a72920"
+  },
+  "legno-chiaro": {
+   "corto": "Legno chiaro",
+   "nome": "effetto legno chiaro",
+   "c": "#b47b45",
+   "legno": true
+  },
+  "legno-scuro": {
+   "corto": "Legno scuro",
+   "nome": "effetto legno scuro",
+   "c": "#6b4428",
+   "legno": true
+  },
+  "okume": {
+   "corto": "Okumè naturale",
+   "nome": "okumè naturale",
+   "c": "#a8663f",
+   "legno": true
+  },
+  "noce": {
+   "corto": "Tinta noce",
+   "nome": "tinta noce",
+   "c": "#5e3c24",
+   "legno": true
+  },
+  "zinc": {
+   "corto": "Zincato",
+   "nome": "acciaio zincato",
+   "c": "#a3a8ab",
+   "metal": true
+  }
+ },
+ "modelli": [
+  {
+   "id": "doghe",
+   "forma": "doghe",
+   "visibile": true,
+   "nome": "Doghe lisce",
+   "etichetta": "Coibentato",
+   "spec": [
+    {
+     "t": "Doghe",
+     "v": "150 o 250"
+    },
+    {
+     "t": "Coibentato",
+     "v": ""
+    }
+   ],
+   "testo": "Doga verticale, orizzontale o a spina. In tutti i colori RAL.",
+   "foto": "assets/img/mod-doghe-lisce.webp",
+   "alt": "Basculante modello Doghe lisce marrone a doghe orizzontali con porta pedonale",
+   "colori": [
+    "ral-7016",
+    "ral-9010",
+    "ral-7035",
+    "ral-8017",
+    "ral-6005",
+    "ral-3000"
+   ],
+   "colore": "ral-7016",
+   "nota": "un esempio: tutti i colori RAL",
+   "pedonale": true
+  },
+  {
+   "id": "energy",
+   "forma": "energy",
+   "visibile": true,
+   "nome": "Energy",
+   "etichetta": "Coibentato",
+   "spec": [
+    {
+     "t": "Spessore",
+     "v": "60 mm"
+    },
+    {
+     "t": "Coibentato",
+     "v": ""
+    }
+   ],
+   "testo": "Rivestimento in gres, interno in okumè bianco o noce. Non chiede manutenzione esterna.",
+   "foto": "assets/img/mod-energy.webp",
+   "alt": "Basculante modello Energy grigio antracite con porta pedonale, in un muro di mattoni",
+   "colori": [
+    "ral-7016",
+    "ral-7035",
+    "ral-9010"
+   ],
+   "colore": "ral-7016",
+   "nota": "un esempio: il gres si sceglie con noi",
+   "pedonale": true
+  },
+  {
+   "id": "style",
+   "forma": "style",
+   "visibile": true,
+   "nome": "Style",
+   "etichetta": "Coibentato",
+   "spec": [
+    {
+     "t": "Spessore",
+     "v": "50 mm"
+    },
+    {
+     "t": "Coibentato",
+     "v": ""
+    }
+   ],
+   "testo": "Lastra in alluminio verniciata e laccata, trattata contro la corrosione. Pannello abbinabile al portoncino d'ingresso.",
+   "foto": "assets/img/mod-style.webp",
+   "alt": "Basculante modello Style con pannello rosso laccato a bugne sagomate",
+   "colori": [
+    "ral-7016",
+    "ral-9010",
+    "ral-7035",
+    "ral-8017",
+    "ral-6005",
+    "ral-3000"
+   ],
+   "colore": "ral-3000",
+   "nota": "un esempio di laccatura",
+   "pedonale": true
+  },
+  {
+   "id": "standard",
+   "forma": "standard",
+   "visibile": true,
+   "nome": "Pannello standard",
+   "etichetta": "Coibentato",
+   "spec": [
+    {
+     "t": "Spessore",
+     "v": "40 mm"
+    },
+    {
+     "t": "Coibentato",
+     "v": ""
+    }
+   ],
+   "testo": "Pannello metallico verniciato a polveri RAL. Il classico che chiude e isola.",
+   "foto": "assets/img/mod-pannello-standard.webp",
+   "alt": "Basculante modello Pannello standard verde con porta pedonale e maniglia in ottone",
+   "colori": [
+    "ral-7016",
+    "ral-9010",
+    "ral-7035",
+    "ral-8017",
+    "ral-6005",
+    "ral-3000"
+   ],
+   "colore": "ral-6005",
+   "nota": "un esempio: tutti i colori RAL",
+   "pedonale": true
+  },
+  {
+   "id": "simil",
+   "forma": "simil",
+   "visibile": true,
+   "nome": "Metallico simil legno",
+   "etichetta": "Coibentato",
+   "spec": [
+    {
+     "t": "Spessore",
+     "v": "40 mm"
+    },
+    {
+     "t": "Coibentato",
+     "v": ""
+    }
+   ],
+   "testo": "L'aspetto del legno senza le sue cure. Liscio, dogato, rigato o a cassettoni.",
+   "foto": "assets/img/mod-simil-legno.webp",
+   "alt": "Basculante modello metallico simil legno con porta pedonale aperta",
+   "colori": [
+    "legno-chiaro",
+    "legno-scuro"
+   ],
+   "colore": "legno-chiaro",
+   "nota": "un esempio di finitura",
+   "pedonale": true
+  },
+  {
+   "id": "legno",
+   "forma": "legno",
+   "visibile": true,
+   "nome": "Legno",
+   "etichetta": "Coibentato",
+   "spec": [
+    {
+     "t": "Spessore",
+     "v": "70 mm"
+    },
+    {
+     "t": "Coibentato",
+     "v": ""
+    }
+   ],
+   "testo": "Esterno in multistrato marino okumè da 15 mm, doga verticale od orizzontale.",
+   "foto": "assets/img/mod-legno.webp",
+   "alt": "Due garage con basculanti modello Legno e finestrature",
+   "colori": [
+    "okume",
+    "noce"
+   ],
+   "colore": "okume",
+   "nota": "un esempio di finitura",
+   "pedonale": true
+  },
+  {
+   "id": "grecato",
+   "forma": "grecato",
+   "visibile": true,
+   "nome": "Acciaio grecato",
+   "etichetta": "Non coibentato",
+   "spec": [
+    {
+     "t": "Lamiera",
+     "v": "grecata zincata"
+    },
+    {
+     "t": "Non coibentato",
+     "v": ""
+    }
+   ],
+   "testo": "Telaio saldato e tubolari orizzontali che tengono in asse il manto a ogni apertura.",
+   "foto": "assets/img/mod-acciaio-grecato.webp",
+   "alt": "Basculante modello Acciaio grecato marrone a greca verticale",
+   "colori": [
+    "ral-7016",
+    "ral-9010",
+    "ral-7035",
+    "ral-8017",
+    "ral-6005",
+    "ral-3000"
+   ],
+   "colore": "ral-8017",
+   "nota": "un esempio: tutti i colori RAL",
+   "pedonale": true
+  },
+  {
+   "id": "libera",
+   "forma": "libera",
+   "visibile": true,
+   "nome": "Struttura libera",
+   "etichetta": "Su richiesta",
+   "spec": [
+    {
+     "t": "Rivestimento",
+     "v": "a scelta"
+    },
+    {
+     "t": "Su richiesta",
+     "v": ""
+    }
+   ],
+   "testo": "Il telaio pronto per legno, alluminio o pvc, come chiede il cliente.",
+   "foto": "assets/img/mod-struttura-libera.webp",
+   "alt": "Telaio di basculante nudo, Struttura libera, montato in un'apertura",
+   "colori": [
+    "zinc",
+    "ral-7016"
+   ],
+   "colore": "zinc",
+   "nota": "il telaio, prima del rivestimento",
+   "pedonale": false
+  }
+ ]
+}
+</script>
 <script src="assets/js/gsap.min.js"></script>
 <script src="assets/js/ScrollTrigger.min.js"></script>
 <script src="assets/js/lenis.min.js"></script>

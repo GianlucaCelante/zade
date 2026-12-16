@@ -9,6 +9,7 @@
   var fine = window.matchMedia("(pointer: fine)").matches;
   var scenaURL = new URL("scena.js", document.currentScript.src).href;
   var api = null; // la scena 3D, quando c'e'
+  var DATI = JSON.parse(document.getElementById("dati-sito").textContent);
   window.ZADE = { get api() { return api; } };
 
   /* ---------- Video: file giusto per il dispositivo, caricati solo quando servono ---------- */
@@ -166,7 +167,7 @@
 
   /* ---------- Modulo preventivo ----------
      Senza server: all'invio prepara una mail all'indirizzo giusto (furgoni ->
-     info@zadeallestimenti.it, il resto -> info@zadelavorazioni.it) e mostra la conferma.
+     email degli allestimenti, il resto -> email delle lavorazioni) e mostra la conferma.
      Sul sito vero l'invio va fatto lato server (vedi documenti/LEGGIMI-modulo-e-pagine-legali.md). */
   var form = document.getElementById("preventivo");
   var NOMI = { furgone: "Allestimento furgone", basculante: "Porta basculante", cancello: "Cancello, ringhiera, recinzione", altro: "Altro" };
@@ -250,7 +251,7 @@
     }
     riepilogo.textContent = "";
     var f = form.elements, tipo = form.querySelector('input[name="bisogno"]:checked').value;
-    var dest = tipo === "furgone" ? "info@zadeallestimenti.it" : "info@zadelavorazioni.it";
+    var dest = tipo === "furgone" ? DATI.azienda.emailFurgoni : DATI.azienda.emailLavorazioni;
     var oggetto = "Richiesta preventivo: " + NOMI[tipo] + " - " + f.nome.value.trim();
     var dati = [
       "Richiesta: " + NOMI[tipo],
@@ -290,37 +291,15 @@
   });
 
   /* ---------- Visore delle basculanti ---------- */
-  var RAL = [
-    { id: "7016", corto: "7016 antracite", nome: "RAL 7016 grigio antracite", c: "#383e42" },
-    { id: "9010", corto: "9010 bianco", nome: "RAL 9010 bianco puro", c: "#f1ede1" },
-    { id: "7035", corto: "7035 grigio luce", nome: "RAL 7035 grigio luce", c: "#cbd0cc" },
-    { id: "8017", corto: "8017 marrone", nome: "RAL 8017 marrone cioccolato", c: "#45322e" },
-    { id: "6005", corto: "6005 verde", nome: "RAL 6005 verde muschio", c: "#114232" },
-    { id: "3000", corto: "3000 rosso", nome: "RAL 3000 rosso fuoco", c: "#a72920" }
-  ];
-  var SIMIL = [
-    { id: "chiaro", corto: "Legno chiaro", nome: "effetto legno chiaro", c: "#b47b45", legno: true },
-    { id: "scuro", corto: "Legno scuro", nome: "effetto legno scuro", c: "#6b4428", legno: true }
-  ];
-  var OKUME = [
-    { id: "okume", corto: "Okumè naturale", nome: "okumè naturale", c: "#a8663f", legno: true },
-    { id: "noce", corto: "Tinta noce", nome: "tinta noce", c: "#5e3c24", legno: true }
-  ];
-  var TELAIO = [
-    { id: "zinc", corto: "Zincato", nome: "acciaio zincato", c: "#a3a8ab", metal: true },
-    { id: "7016", corto: "7016 antracite", nome: "RAL 7016 grigio antracite", c: "#383e42" }
-  ];
-  var MOD = {
-    doghe: { nome: "Doghe lisce", spec: ["Doghe <b>150 o 250</b>", "Coibentato"], testo: "Doga verticale, orizzontale o a spina. In tutti i colori RAL.", foto: "mod-doghe-lisce.webp", alt: "Basculante modello Doghe lisce marrone a doghe orizzontali con porta pedonale", fin: RAL, def: "7016", nota: "un esempio: tutti i colori RAL" },
-    energy: { nome: "Energy", spec: ["Spessore <b>60 mm</b>", "Coibentato"], testo: "Rivestimento in gres, interno in okumè bianco o noce. Non chiede manutenzione esterna.", foto: "mod-energy.webp", alt: "Basculante modello Energy grigio antracite con porta pedonale, in un muro di mattoni", fin: [RAL[0], RAL[2], RAL[1]], def: "7016", nota: "un esempio: il gres si sceglie con noi" },
-    style: { nome: "Style", spec: ["Spessore <b>50 mm</b>", "Coibentato"], testo: "Lastra in alluminio verniciata e laccata, trattata contro la corrosione. Pannello abbinabile al portoncino d'ingresso.", foto: "mod-style.webp", alt: "Basculante modello Style con pannello rosso laccato a bugne sagomate", fin: RAL, def: "3000", nota: "un esempio di laccatura" },
-    standard: { nome: "Pannello standard", spec: ["Spessore <b>40 mm</b>", "Coibentato"], testo: "Pannello metallico verniciato a polveri RAL. Il classico che chiude e isola.", foto: "mod-pannello-standard.webp", alt: "Basculante modello Pannello standard verde con porta pedonale e maniglia in ottone", fin: RAL, def: "6005", nota: "un esempio: tutti i colori RAL" },
-    simil: { nome: "Metallico simil legno", spec: ["Spessore <b>40 mm</b>", "Coibentato"], testo: "L'aspetto del legno senza le sue cure. Liscio, dogato, rigato o a cassettoni.", foto: "mod-simil-legno.webp", alt: "Basculante modello metallico simil legno con porta pedonale aperta", fin: SIMIL, def: "chiaro", nota: "un esempio di finitura" },
-    legno: { nome: "Legno", spec: ["Spessore <b>70 mm</b>", "Coibentato"], testo: "Esterno in multistrato marino okumè da 15 mm, doga verticale od orizzontale.", foto: "mod-legno.webp", alt: "Due garage con basculanti modello Legno e finestrature", fin: OKUME, def: "okume", nota: "un esempio di finitura" },
-    grecato: { nome: "Acciaio grecato", spec: ["Lamiera <b>grecata zincata</b>", "Non coibentato"], testo: "Telaio saldato e tubolari orizzontali che tengono in asse il manto a ogni apertura.", foto: "mod-acciaio-grecato.webp", alt: "Basculante modello Acciaio grecato marrone a greca verticale", fin: RAL, def: "8017", nota: "un esempio: tutti i colori RAL" },
-    libera: { nome: "Struttura libera", spec: ["Rivestimento <b>a scelta</b>", "Su richiesta"], testo: "Il telaio pronto per legno, alluminio o pvc, come chiede il cliente.", foto: "mod-struttura-libera.webp", alt: "Telaio di basculante nudo, Struttura libera, montato in un'apertura", fin: TELAIO, def: "zinc", nota: "il telaio, prima del rivestimento", noPed: true }
-  };
-  var stato = { model: "doghe", fin: RAL[0], ped: true };
+  // modelli e colori stanno nel blocco dati di index.html (li modifica il CMS)
+  var MOD = {};
+  DATI.modelli.forEach(function (m) {
+    var fin = m.colori.map(function (id) { var c = DATI.colori[id]; return { id: id, corto: c.corto, nome: c.nome, c: c.c, legno: c.legno, metal: c.metal }; });
+    MOD[m.id] = { nome: m.nome, forma: m.forma, spec: m.spec, testo: m.testo, foto: m.foto, alt: m.alt, fin: fin, def: m.colore, nota: m.nota, noPed: !m.pedonale };
+  });
+  function finDef(m) { return m.fin.filter(function (f) { return f.id === m.def; })[0] || m.fin[0]; }
+  var primo = (document.querySelector('input[name="modello"][value]:checked') || {}).value || DATI.modelli[0].id;
+  var stato = { model: primo, fin: finDef(MOD[primo]), ped: true };
   var coloriBox = document.getElementById("colori");
   var pedBox = document.getElementById("pedonale");
   var foto = document.getElementById("fotoModello");
@@ -333,7 +312,7 @@
   }
   function testoBreve() { // per la barra del telefono: una riga sola
     var m = MOD[stato.model], f = stato.fin;
-    var c = f.id.length === 4 && /^\d+$/.test(f.id) ? "RAL " + f.id : f.corto;
+    var c = /^ral-\d{4}$/.test(f.id) ? "RAL " + f.id.slice(4) : f.corto;
     return m.nome + ", " + c + (m.noPed ? "" : stato.ped ? ", con pedonale" : ", senza pedonale");
   }
   function disegnaColori() {
@@ -351,20 +330,26 @@
   }
   function aggiornaVisore(instant) {
     var m = MOD[stato.model];
-    document.getElementById("schedaSpec").innerHTML = m.spec.map(function (s) { return "<span>" + s + "</span>"; }).join("");
+    var spec = document.getElementById("schedaSpec");
+    spec.textContent = "";
+    m.spec.forEach(function (s) {
+      var sp = document.createElement("span"); sp.textContent = s.t;
+      if (s.v) { var b = document.createElement("b"); b.textContent = s.v; sp.append(" ", b); }
+      spec.appendChild(sp);
+    });
     document.getElementById("schedaTesto").textContent = m.testo;
     pedBox.disabled = !!m.noPed;
     riassunto.textContent = window.matchMedia("(max-width: 860px)").matches ? testoBreve() : testoScelta();
     document.getElementById("coloreNome").textContent = stato.fin.nome.charAt(0).toUpperCase() + stato.fin.nome.slice(1);
-    if (foto.getAttribute("src") !== "assets/img/" + m.foto) { foto.src = "assets/img/" + m.foto; foto.alt = m.alt; }
-    if (api) api.visore({ model: stato.model, fin: stato.fin, ped: stato.ped && !m.noPed, instant: instant });
+    if (foto.getAttribute("src") !== m.foto) { foto.src = m.foto; foto.alt = m.alt; }
+    if (api) api.visore({ model: m.forma, fin: stato.fin, ped: stato.ped && !m.noPed, instant: instant });
     if (!instant && typeof portaNelModulo === "function") portaNelModulo();
   }
   document.getElementById("sceltaModello").addEventListener("change", function (e) {
     if (e.target.name !== "modello") return;
     stato.model = e.target.value;
     var m = MOD[stato.model];
-    stato.fin = m.fin.filter(function (f) { return f.id === m.def; })[0];
+    stato.fin = finDef(m);
     disegnaColori(); aggiornaVisore();
   });
   coloriBox.addEventListener("change", function (e) {
@@ -404,7 +389,7 @@
     configurata = true;
     campoModello.value = testoScelta();
     document.getElementById("modelloScelto-testo").textContent = testoPunti();
-    var img = document.getElementById("msImg"), src = "assets/img/" + MOD[stato.model].foto;
+    var img = document.getElementById("msImg"), src = MOD[stato.model].foto;
     if (img.getAttribute("src") !== src) img.src = src;
     if (!form.querySelector('input[name="bisogno"]:checked')) {
       form.querySelector('input[name="bisogno"][value="basculante"]').checked = true;
@@ -478,7 +463,7 @@
     import(scenaURL).then(function (mod) {
       try { api = mod.avvia(); } catch (e) { api = null; return; }
       api.attach(palcoVis);
-      api.visore({ model: stato.model, fin: stato.fin, ped: stato.ped && !MOD[stato.model].noPed, instant: true });
+      api.visore({ model: MOD[stato.model].forma, fin: stato.fin, ped: stato.ped && !MOD[stato.model].noPed, instant: true });
     }).catch(function () { api = null; });
   }
   function quandoPronto(fn) {
@@ -587,15 +572,17 @@
   });
 
   /* ---------- 3. Vano: si entra nel furgone ---------- */
-  var vt = gsap.timeline({
-    scrollTrigger: { trigger: ".vano", start: "top top", end: function () { return "+=" + window.innerHeight * 1.6; }, pin: ".vano-pin", scrub: 1, anticipatePin: 1, invalidateOnRefresh: true }
-  });
-  vt.fromTo(".vano-frame", { scale: isPhone ? 0.5 : 0.46 }, { scale: 1, ease: "power2.inOut", duration: 1 }, 0)
-    .fromTo(".vano-frame img", { scale: 1.5 }, { scale: 1.06, ease: "power2.inOut", duration: 1 }, 0)
-    .to(".vano-title", { y: function () { return -window.innerHeight * 0.06; }, autoAlpha: 0, ease: "power1.in", duration: 0.24 }, 0.08)
-    .to(".vano-veil", { opacity: 1, ease: "none", duration: 0.35 }, 0.7)
-    .fromTo(".vano-copy > *", { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, stagger: 0.06, duration: 0.3, ease: "power2.out" }, 0.82)
-    .to({}, { duration: 0.25 });
+  if (!document.querySelector(".vano").hidden) {
+    var vt = gsap.timeline({
+      scrollTrigger: { trigger: ".vano", start: "top top", end: function () { return "+=" + window.innerHeight * 1.6; }, pin: ".vano-pin", scrub: 1, anticipatePin: 1, invalidateOnRefresh: true }
+    });
+    vt.fromTo(".vano-frame", { scale: isPhone ? 0.5 : 0.46 }, { scale: 1, ease: "power2.inOut", duration: 1 }, 0)
+      .fromTo(".vano-frame img", { scale: 1.5 }, { scale: 1.06, ease: "power2.inOut", duration: 1 }, 0)
+      .to(".vano-title", { y: function () { return -window.innerHeight * 0.06; }, autoAlpha: 0, ease: "power1.in", duration: 0.24 }, 0.08)
+      .to(".vano-veil", { opacity: 1, ease: "none", duration: 0.35 }, 0.7)
+      .fromTo(".vano-copy > *", { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, stagger: 0.06, duration: 0.3, ease: "power2.out" }, 0.82)
+      .to({}, { duration: 0.25 });
+  }
 
   /* ---------- Parallasse leggera delle foto (velocita' diverse) ---------- */
   gsap.utils.toArray("[data-speed]").forEach(function (img) {

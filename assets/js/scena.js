@@ -360,7 +360,7 @@ export function avvia() {
   }
   let builtKey = "";
   function ensureLeaf(st) {
-    const key = st.model + "|" + (st.fin && st.fin.id) + "|" + st.ped;
+    const key = st.model + "|" + (st.fin && st.fin.id) + "|" + (st.fin && st.fin.c) + "|" + st.ped;
     if (key === builtKey) return;
     if (leaf) { pivot.remove(leaf); disposeTree(leaf); }
     leaf = buildLeaf(st); pivot.add(leaf); builtKey = key;

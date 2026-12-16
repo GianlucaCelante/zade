@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>ZADE · Gestione del sito</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<form id="accesso" class="accesso">
+  <b>ZADE</b>
+  <label for="password">Password</label>
+  <input id="password" type="password" autocomplete="current-password" required>
+  <button class="primario">Entra</button>
+  <p id="accessoErrore" class="errore" role="alert"></p>
+</form>
+
+<div id="app" hidden>
+  <header class="barra">
+    <b>ZADE</b>
+    <select id="pagina" aria-label="Pagina da modificare">
+      <option value="index.html">Home</option>
+      <option value="privacy-policy.html">Privacy</option>
+      <option value="cookie-policy.html">Cookie</option>
+    </select>
+    <div class="gruppo" role="group" aria-label="Vista">
+      <button type="button" data-vista="pc" aria-pressed="true">Computer</button>
+      <button type="button" data-vista="tel" aria-pressed="false">Telefono</button>
+    </div>
+    <label class="prova"><input type="checkbox" id="prova"> Prova il sito</label>
+    <span id="stato" role="status"></span>
+    <button type="button" id="annulla">Annulla tutto</button>
+    <button type="button" id="pubblica" class="primario" disabled>Pubblica</button>
+  </header>
+
+  <div class="corpo">
+    <aside class="lato">
+      <nav id="voci">
+        <button type="button" data-pannello="aiuto" aria-pressed="true">Come funziona</button>
+        <button type="button" data-pannello="azienda">Contatti e dati</button>
+        <button type="button" data-pannello="modelli">Basculanti</button>
+        <button type="button" data-pannello="colori">Colori</button>
+        <button type="button" data-pannello="allestimenti">Foto allestimenti</button>
+        <button type="button" data-pannello="cancelli">Foto cancelli</button>
+        <button type="button" data-pannello="garanzie">Garanzie</button>
+        <button type="button" data-pannello="sezioni">Sezioni</button>
+        <button type="button" data-pannello="google">Google</button>
+      </nav>
+      <div id="pannello"></div>
+    </aside>
+    <main class="scena" id="scena">
+      <iframe id="anteprima" title="Anteprima del sito"></iframe>
+    </main>
+  </div>
+</div>
+
+<input type="file" id="file" hidden>
+<script src="config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
