@@ -57,3 +57,9 @@ body.occupato .corpo, body.occupato .barra button, body.occupato .barra select {
   #voci button { flex: none; padding: 8px 10px; }
   #pannello { padding: 10px; }
 }
+dialog { border: 1px solid var(--line); padding: 20px; max-width: min(420px, calc(100vw - 24px)); }
+dialog::backdrop { background: rgba(15, 17, 19, .6); }
+dialog h2 { margin: 0 0 8px; font-size: 1.1rem; }
+dialog p { margin: 0 0 14px; }
+#ripresaAvviso { color: #b3261e; }
+dialog button { margin: 0 6px 6px 0; }

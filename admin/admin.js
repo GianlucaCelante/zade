@@ -25,6 +25,8 @@
   let nodi = [];              // elementi del DOM di partenza, nell'ordine di data-cms-i
   let occupato = false;
   let storia = [], ultimo = null, quando = 0; // per "Annulla ultima modifica"
+  let bozzaPronta = false, bozzaMia = false, bozzaAttesa = 0;
+  let origine = {}; // vedi bozza.crea; vale fino a pubblicazione o scarto
 
   /* ---------- Servizio ---------- */
   async function api(percorso, opzioni = {}) {
@@ -65,6 +67,7 @@
     finally { occupato = false; document.body.classList.remove("occupato"); aggiornaStato(); }
   }
   const carica = () => conBlocco("Caricamento\u2026", async () => {
+    bozzaPronta = false; clearTimeout(bozzaAttesa); origine = {};
     const nuovaBase = (await api("/stato")).sha;
     const testi = await Promise.all(PAGINE.map((p) => api("/file?path=" + p + "&ref=" + nuovaBase)));
     const letti = testi.map(analizza);
@@ -75,7 +78,47 @@
     storia = []; ultimo = fotografia();
     $("#accesso").hidden = true; $("#app").hidden = false;
     disegna(); mostraPannello(pannello);
-  });
+  }).then(proponiBozza);
+
+  /* ---------- Bozza: le modifiche non pubblicate sopravvivono alla chiusura della scheda ---------- */
+  async function salvaBozza() {
+    clearTimeout(bozzaAttesa);
+    if (!bozzaPronta) return;
+    const b = bozza.crea(iniziali, Object.fromEntries(PAGINE.map((p) => [p, scrivi(docs[p])])), nuovi, origine);
+    // si cancella solo la bozza scritta da questa scheda: una seconda scheda pulita non tocca quella altrui
+    try {
+      if (b) { bozzaMia = true; await bozza.salva(b); }
+      else if (bozzaMia) { bozzaMia = false; await bozza.elimina(); }
+    } catch (e) { console.warn("Bozza non salvata", e); }
+  }
+  async function proponiBozza() {
+    if (!base) return;
+    const salvata = await bozza.leggi().catch(() => null);
+    const esito = bozza.valuta(salvata, iniziali);
+    if (esito && await chiediBozza(esito.conflitto)) {
+      salvata.file.forEach(([percorso, blob]) => aggiungiFile(percorso, blob));
+      Object.entries(esito.pagine).forEach(([p, html]) => { docs[p] = analizza(html); });
+      dati = JSON.parse($("#dati-sito", docs["index.html"]).textContent);
+      bozzaMia = true; quando = 0; origine = salvata.prima;
+      disegna(); mostraPannello(pannello);
+    } else if (salvata) { // scartata, oppure gia' pubblicata
+      await bozza.elimina().catch(() => {});
+    }
+    bozzaPronta = true; aggiornaStato();
+  }
+  function chiediBozza(conflitto) {
+    const d = $("#ripresa");
+    $("#ripresaAvviso").hidden = !conflitto;
+    return new Promise((ok) => {
+      // solo i due pulsanti decidono: Esc non deve buttare via il lavoro (Chrome al secondo Esc chiude comunque)
+      d.oncancel = (e) => e.preventDefault();
+      d.onclose = () => d.returnValue ? ok(d.returnValue === "si") : d.showModal();
+      d.returnValue = "";
+      d.showModal();
+    });
+  }
+  window.addEventListener("pagehide", salvaBozza);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) salvaBozza(); });
 
   /* ---------- Stato ---------- */
   const paginaCambiata = (p) => scrivi(docs[p]) !== iniziali[p];
@@ -100,6 +143,7 @@
   function aggiornaStato(messaggio) {
     if (!base) return;
     ricorda();
+    if (bozzaPronta) { clearTimeout(bozzaAttesa); bozzaAttesa = setTimeout(salvaBozza, 400); }
     const si = cambiato();
     $("#pubblica").disabled = !si || occupato;
     $("#annulla").disabled = !si || occupato;
@@ -821,7 +865,8 @@
   $("#prova").addEventListener("change", (e) => { prova = e.target.checked; disegna(); });
   $("#annulla").addEventListener("click", async () => {
     if (!confirm("Annullare tutte le modifiche non pubblicate?")) return;
-    try { await carica(); } catch (err) { alert(err.message); }
+    bozzaPronta = false; clearTimeout(bozzaAttesa);
+    try { await bozza.elimina().catch(() => {}); bozzaMia = false; await carica(); } catch (err) { bozzaPronta = true; alert(err.message); }
   });
 
   /* ---------- Pubblicazione ---------- */
@@ -859,6 +904,7 @@
         fatto.eliminati.forEach((p) => { if (nuovi.has(p)) nuovi.get(p).pubblicato = false; });
         const prima = PAGINE.find((p) => fatto.pagine[p] !== iniziali[p]) || "index.html";
         PAGINE.forEach((p) => { iniziali[p] = fatto.pagine[p]; });
+        origine = {};
         storia = []; // tornare indietro oltre una pubblicazione richiamerebbe file gia' eliminati
         $("#online").hidden = true;
         quandoOnline(prima, fatto.pagine[prima], fatto.sha);

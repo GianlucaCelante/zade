@@ -61,10 +61,21 @@
   </div>
 </div>
 
+<dialog id="ripresa" aria-labelledby="ripresaTitolo">
+  <form method="dialog">
+    <h2 id="ripresaTitolo">Avete modifiche non pubblicate</h2>
+    <p>Sono rimaste salvate in questo browser.</p>
+    <p id="ripresaAvviso" hidden>Attenzione: nel frattempo il sito online è cambiato. Riprendendo e pubblicando, quei cambiamenti verrebbero sovrascritti.</p>
+    <button value="si" class="primario">Riprendi le modifiche</button>
+    <button value="no">Scarta</button>
+  </form>
+</dialog>
+
 <input type="file" id="file" hidden>
 <script src="config.js"></script>
 <script src="pulizia.js"></script>
 <script src="pubblica.js"></script>
+<script src="bozza.js"></script>
 <script src="admin.js"></script>
 </body>
 </html>
