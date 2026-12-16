@@ -12,6 +12,7 @@
 
 <form id="accesso" class="accesso">
   <b>ZADE</b>
+  <input type="text" autocomplete="username" value="zade" hidden>
   <label for="password">Password</label>
   <input id="password" type="password" autocomplete="current-password" required>
   <button class="primario">Entra</button>
@@ -30,9 +31,11 @@
       <button type="button" data-vista="pc" aria-pressed="true">Computer</button>
       <button type="button" data-vista="tel" aria-pressed="false">Telefono</button>
     </div>
-    <label class="prova"><input type="checkbox" id="prova"> Prova il sito</label>
+    <label class="prova"><input type="checkbox" id="prova"> Prova</label>
     <span id="stato" role="status"></span>
-    <button type="button" id="annulla">Annulla tutto</button>
+    <a id="online" target="_blank" rel="noopener" hidden>Apri il sito</a>
+    <button type="button" id="indietro" disabled title="Annulla l'ultima modifica">↶ Annulla</button>
+    <button type="button" id="annulla" disabled>Scarta tutto</button>
     <button type="button" id="pubblica" class="primario" disabled>Pubblica</button>
   </header>
 
@@ -61,6 +64,7 @@
 <input type="file" id="file" hidden>
 <script src="config.js"></script>
 <script src="pulizia.js"></script>
+<script src="pubblica.js"></script>
 <script src="admin.js"></script>
 </body>
 </html>

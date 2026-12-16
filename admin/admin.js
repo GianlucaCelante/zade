@@ -20,9 +20,11 @@
   let base = "";              // commit da cui si e' partiti
   let docs = {}, iniziali = {}, dati = null;
   const nuovi = new Map();    // percorso -> { blob, url } dei file non ancora pubblicati
-  let pagina = "index.html", vista = "pc", prova = false, pannello = "aiuto";
+  const stretto = matchMedia("(max-width: 800px)");
+  let pagina = "index.html", vista = stretto.matches ? "tel" : "pc", prova = false, pannello = "aiuto";
   let nodi = [];              // elementi del DOM di partenza, nell'ordine di data-cms-i
   let occupato = false;
+  let storia = [], ultimo = null, quando = 0; // per "Annulla ultima modifica"
 
   /* ---------- Servizio ---------- */
   async function api(percorso, opzioni = {}) {
@@ -33,7 +35,7 @@
     if (r.status === 401 && percorso !== "/login") { esci(); throw new Error("Sessione scaduta: inserite di nuovo la password."); }
     const tipo = r.headers.get("Content-Type") || "";
     const corpo = tipo.includes("json") ? await r.json() : await r.text();
-    if (!r.ok) throw new Error(corpo.errore || "Errore " + r.status);
+    if (!r.ok) throw Object.assign(new Error(corpo.errore || "Errore " + r.status), { stato: r.status });
     return corpo;
   }
   function esci() {
@@ -55,24 +57,54 @@
   const analizza = (html) => new DOMParser().parseFromString(html, "text/html");
   const scrivi = (d) => "<!doctype html>\n" + d.documentElement.outerHTML + "\n";
 
-  async function carica() {
-    base = (await api("/stato")).sha;
-    const testi = await Promise.all(PAGINE.map((p) => api("/file?path=" + p + "&ref=" + base)));
-    PAGINE.forEach((p, i) => { docs[p] = analizza(testi[i]); iniziali[p] = scrivi(docs[p]); });
+  // mentre si carica, si prepara un file o si pubblica non si puo' toccare altro
+  async function conBlocco(messaggio, fn) {
+    if (occupato) return;
+    occupato = true; document.body.classList.add("occupato"); aggiornaStato(messaggio);
+    try { return await fn(); }
+    finally { occupato = false; document.body.classList.remove("occupato"); aggiornaStato(); }
+  }
+  const carica = () => conBlocco("Caricamento\u2026", async () => {
+    const nuovaBase = (await api("/stato")).sha;
+    const testi = await Promise.all(PAGINE.map((p) => api("/file?path=" + p + "&ref=" + nuovaBase)));
+    const letti = testi.map(analizza);
+    base = nuovaBase;
+    PAGINE.forEach((p, i) => { docs[p] = letti[i]; iniziali[p] = scrivi(letti[i]); });
     dati = JSON.parse($("#dati-sito", docs["index.html"]).textContent);
     nuovi.forEach((n) => URL.revokeObjectURL(n.url)); nuovi.clear();
+    storia = []; ultimo = fotografia();
     $("#accesso").hidden = true; $("#app").hidden = false;
-    disegna(); mostraPannello(pannello); aggiornaStato();
-  }
+    disegna(); mostraPannello(pannello);
+  });
 
   /* ---------- Stato ---------- */
   const paginaCambiata = (p) => scrivi(docs[p]) !== iniziali[p];
   const cambiato = () => PAGINE.some(paginaCambiata);
+  const fotografia = () => PAGINE.map((p) => scrivi(docs[p]));
+  // ogni cambiamento lascia un passo indietro; la battitura continua vale un passo solo
+  function ricorda() {
+    if (!base || !ultimo) return;
+    const ora = fotografia();
+    if (ora.every((t, i) => t === ultimo[i])) return;
+    if (Date.now() - quando > 1500) { storia.push(ultimo); if (storia.length > 40) storia.shift(); }
+    quando = Date.now(); ultimo = ora;
+  }
+  function indietro() {
+    const prima = storia.pop();
+    if (!prima) return;
+    PAGINE.forEach((p, i) => { docs[p] = analizza(prima[i]); });
+    dati = JSON.parse($("#dati-sito", docs["index.html"]).textContent);
+    ultimo = prima; quando = 0;
+    rifai();
+  }
   function aggiornaStato(messaggio) {
+    if (!base) return;
+    ricorda();
     const si = cambiato();
     $("#pubblica").disabled = !si || occupato;
     $("#annulla").disabled = !si || occupato;
-    $("#stato").textContent = messaggio || (si ? "Modifiche non pubblicate" : "Tutto pubblicato");
+    $("#indietro").disabled = !storia.length || occupato;
+    $("#stato").textContent = typeof messaggio === "string" ? messaggio : si ? "Modifiche non pubblicate" : "Tutto pubblicato";
   }
   window.addEventListener("beforeunload", (e) => { if (base && cambiato()) e.preventDefault(); });
   function salvaDati() {
@@ -91,7 +123,7 @@
     const fermo = crea("script");
     fermo.textContent = prova ? "" : "(function(){var m=window.matchMedia.bind(window);window.matchMedia=function(q){var r=m(q);return /reduced-motion/.test(q)?{matches:true,media:q,addEventListener:function(){},removeEventListener:function(){}}:r}})();";
     const stile = crea("style");
-    stile.textContent = prova ? "" : "[data-cms-hover]{outline:2px dashed #e8632b!important;outline-offset:2px;cursor:pointer}[data-cms-edit]{outline:2px solid #e8632b!important;outline-offset:3px;cursor:text;white-space:pre-wrap}";
+    stile.textContent = prova ? "" : "[data-cms-hover]{outline:2px dashed #e8632b!important;outline-offset:2px;cursor:pointer}[data-cms-edit]{outline:2px solid #e8632b!important;outline-offset:3px;cursor:text}.ln:has([data-cms-edit]){overflow:visible!important}@media (max-width:860px){.visore-palco-wrap{position:static!important}}";
     const radice = crea("base"); radice.href = SITO;
     testa.prepend(radice, fermo);
     testa.append(stile);
@@ -133,7 +165,28 @@
   const mediaSotto = (d, x, y) => d.elementsFromPoint(x, y).find((el) => (el.tagName === "IMG" || el.tagName === "VIDEO") && gemello(el));
 
   function collega(d) {
-    if (prova) return;
+    if (prova) {
+      // si prova il sito, ma senza uscire dall'anteprima
+      d.addEventListener("click", (e) => {
+        const a = e.target.closest("a[href]");
+        if (!a || a.getAttribute("href").startsWith("#")) return;
+        e.preventDefault();
+        const meta = a.getAttribute("href").split("#")[0];
+        if (PAGINE.includes(meta)) vaiPagina(meta);
+      }, true);
+      d.addEventListener("submit", (e) => { e.preventDefault(); e.stopPropagation(); }, true);
+      return;
+    }
+    // il CSS "movimento ridotto" vale anche qui, qualunque sia l'impostazione del computer
+    let fermo = "";
+    Array.from(d.styleSheets).forEach((foglio) => {
+      try {
+        Array.from(foglio.cssRules).forEach((r) => {
+          if (r.media && /reduced-motion:\s*reduce/.test(r.media.mediaText)) fermo += Array.from(r.cssRules).map((x) => x.cssText).join("");
+        });
+      } catch (err) { /* foglio non leggibile */ }
+    });
+    if (fermo) { const s = d.createElement("style"); s.textContent = fermo; d.head.append(s); }
     let acceso = null;
     d.addEventListener("pointermove", (e) => {
       const t = testoSotto(d, e.clientX, e.clientY);
@@ -152,7 +205,11 @@
       if (tipo !== "click") return;
       if (e.target.closest("#menuBtn")) { d.documentElement.classList.toggle("menu-open"); return; }
       if (e.target.closest(DA_PANNELLO)) { mostraPannello("modelli"); return; }
-      const t = testoSotto(d, e.clientX, e.clientY);
+      let t = testoSotto(d, e.clientX, e.clientY);
+      // tocco accanto alle lettere: se l'elemento ha un solo testo, e' quello
+      if (!t && gemello(e.target) && testiDi(e.target).length === 1 && !e.target.closest("svg")) t = testiDi(e.target)[0];
+      const recapito = campoRecapito(t ? t.parentElement : e.target.closest("a, address"), t);
+      if (recapito) return apriAzienda(recapito);
       if (t) return modificaTesto(t);
       const m = mediaSotto(d, e.clientX, e.clientY);
       if (m) mostraMedia(gemello(m));
@@ -182,7 +239,8 @@
     span.addEventListener("input", scrivi);
     span.addEventListener("keydown", (e) => {
       e.stopPropagation();
-      if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); span.blur(); }
+      if (e.key === "Escape") { e.preventDefault(); span.textContent = originale.trim(); span.blur(); }
+      if (e.key === "Enter") { e.preventDefault(); span.blur(); }
     });
     span.addEventListener("blur", () => { scrivi(); span.replaceWith(d.createTextNode(sorgente.nodeValue)); }, { once: true });
   }
@@ -193,6 +251,7 @@
       const f = $("#file");
       f.accept = tipi; f.value = "";
       f.onchange = () => risolvi(f.files[0]);
+      f.oncancel = () => risolvi(null);
       f.click();
     });
   }
@@ -218,7 +277,9 @@
   }
   async function cambiaFoto(img) {
     const file = await scegliFile("image/jpeg,image/png,image/webp");
-    if (!file) return;
+    if (file) await conBlocco("Preparo la foto\u2026", () => metti(img, file));
+  }
+  async function metti(img, file) {
     const w = +img.getAttribute("width") || 1200, h = +img.getAttribute("height") || 900;
     const vecchio = img.getAttribute("src");
     if (img.hasAttribute("srcset")) {
@@ -234,20 +295,24 @@
       img.setAttribute("src", await preparaFoto(file, w, h, vecchio));
     }
   }
-  async function cambiaVideo(video, chiave) {
+  async function cambiaVideo(video, chiavi) {
     const file = await scegliFile("video/mp4");
     if (!file) return;
-    if (file.size > 12 * 1024 * 1024) throw new Error("Il video pesa " + Math.round(file.size / 1048576) + " MB: il limite è 12 MB. Accorciatelo o comprimetelo.");
-    const v = document.createElement("video");
-    v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = URL.createObjectURL(file);
-    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error("Il video non si legge: serve un MP4 (H.264).")); });
-    await new Promise((ok) => { v.onseeked = ok; v.currentTime = Math.min(0.1, v.duration / 2); });
-    const copertina = await tela(v, v.videoWidth, v.videoHeight, v.videoWidth, v.videoHeight, "image/jpeg");
-    URL.revokeObjectURL(v.src);
-    const tel = chiave === "data-src-tel";
-    video.setAttribute(chiave, aggiungiFile(nomeNuovo("vid", video.getAttribute(chiave), "mp4"), file));
-    const attr = tel ? "data-poster-tel" : "poster";
-    video.setAttribute(attr, aggiungiFile(nomeNuovo("vid", video.getAttribute(attr), "jpg"), copertina));
+    if (file.size > 12 * 1024 * 1024) throw new Error("Il video pesa " + Math.round(file.size / 1048576) + " MB: il limite \u00e8 12 MB. Accorciatelo o comprimetelo.");
+    await conBlocco("Preparo il video\u2026", async () => {
+      const v = document.createElement("video");
+      v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = URL.createObjectURL(file);
+      await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error("Il video non si legge: serve un MP4 (H.264).")); });
+      await new Promise((ok) => { v.onseeked = ok; v.currentTime = Math.min(0.1, v.duration / 2); });
+      const copertina = await tela(v, v.videoWidth, v.videoHeight, v.videoWidth, v.videoHeight, "image/jpeg");
+      URL.revokeObjectURL(v.src);
+      const percorso = aggiungiFile(nomeNuovo("vid", video.getAttribute(chiavi[0]), "mp4"), file);
+      const figura = aggiungiFile(nomeNuovo("vid", video.getAttribute("poster"), "jpg"), copertina);
+      chiavi.forEach((k) => {
+        video.setAttribute(k, percorso);
+        video.setAttribute(k === "data-src-tel" ? "data-poster-tel" : "poster", figura);
+      });
+    });
   }
 
   /* ---------- Mattoni del pannello ---------- */
@@ -274,11 +339,13 @@
     i.addEventListener("change", () => { quando(i.checked); aggiornaStato(); });
     return el("label", { class: "riga" }, i, nome);
   }
+  // ogni pulsante e' un passo a se' per "Annulla ultima modifica"
+  const quandoFine = () => { quando = 0; };
   const bottone = (testo, quando, attr = {}) => el("button", {
     type: "button", ...attr,
     onclick: async (e) => {
       e.preventDefault();
-      try { await quando(); aggiornaStato(); } catch (err) { alert(err.message); }
+      try { quandoFine(); await quando(); aggiornaStato(); } catch (err) { alert(err.message); }
     }
   }, testo);
   // dopo una modifica di struttura: ridisegna pannello e anteprima
@@ -289,8 +356,14 @@
     [lista[i], lista[j]] = [lista[j], lista[i]];
     return true;
   }
+  function vaiPagina(p) { pagina = p; $("#pagina").value = p; frame.contentWindow.scrollTo(0, 0); disegna(); }
+  // porta in vista il punto che si sta modificando
+  function inVista(selettore, blocco = "center") {
+    const t = frame.contentDocument && frame.contentDocument.querySelector(selettore);
+    if (t) t.scrollIntoView({ behavior: "instant", block: blocco });
+  }
   function vaiA(selettore) {
-    if (pagina !== "index.html") { pagina = "index.html"; $("#pagina").value = pagina; disegna(); }
+    if (pagina !== "index.html") vaiPagina("index.html");
     setTimeout(() => {
       const t = frame.contentDocument && frame.contentDocument.querySelector(selettore);
       if (t) t.scrollIntoView({ behavior: "instant", block: "start" });
@@ -303,7 +376,25 @@
     const comune = a.comune + " (" + a.provincia + ")";
     const cerca = encodeURIComponent(a.via + ", " + a.cap + " " + a.comune + " " + a.provincia);
     // prima le forme lunghe, cosi' quelle corte non le spezzano
-    return [cerca, a.emailFurgoni, a.emailLavorazioni, piu, a.telefono, a.ragioneSociale, a.piva, a.via, a.cap + " " + comune, comune];
+    return [cerca, piu, a.telefono, a.ragioneSociale, a.piva, a.via, a.cap + " " + comune, comune];
+  }
+  const NOMI_DATI = { telefono: "Telefono", emailFurgoni: "Email allestimento furgoni", emailLavorazioni: "Email lavorazioni metalliche", via: "Via e numero", cap: "CAP", comune: "Comune", provincia: "Provincia (sigla)", ragioneSociale: "Ragione sociale", piva: "Partita IVA" };
+  const EMAIL = { furgoni: "emailFurgoni", lavorazioni: "emailLavorazioni" };
+  // il testo toccato e' un recapito? allora si cambia dal pannello, cosi' cambia ovunque
+  function campoRecapito(nodo, testo) {
+    if (!nodo || !nodo.closest) return "";
+    const mail = nodo.closest("[data-email]");
+    if (mail) return EMAIL[mail.dataset.email];
+    if (nodo.closest('a[href^="tel:"]') && nodo.textContent.includes(dati.azienda.telefono)) return "telefono";
+    if (nodo.closest("address")) return "via";
+    // solo scritte brevi: un paragrafo che cita la ditta resta modificabile come testo
+    const t = testo ? testo.nodeValue.trim() : "";
+    return ["telefono", "piva", "ragioneSociale", "via"].find((k) => t.includes(dati.azienda[k]) && t.length <= dati.azienda[k].length + 25) || "";
+  }
+  function apriAzienda(k) {
+    mostraPannello("azienda");
+    const i = $('#pannello input[name="' + k + '"]');
+    if (i) { i.scrollIntoView({ block: "center" }); i.focus(); }
   }
   function cambiaAzienda(nuova) {
     const prima = forme(dati.azienda), dopo = forme(nuova);
@@ -329,22 +420,38 @@
         });
       });
     });
+    // le email si riconoscono dal segno data-email, non dal testo: le due possono essere uguali
+    PAGINE.forEach((p) => docs[p].querySelectorAll("a[data-email]").forEach((a) => {
+      const k = EMAIL[a.dataset.email], vecchia = dati.azienda[k];
+      if (vecchia === nuova[k]) return;
+      a.setAttribute("href", a.getAttribute("href").replace(vecchia, nuova[k]));
+      a.childNodes.forEach((n) => { if (n.nodeType === 3 && n.nodeValue.includes(vecchia)) n.nodeValue = n.nodeValue.replace(vecchia, nuova[k]); });
+    }));
     dati.azienda = nuova;
     salvaDati();
   }
+  function controllo(k, v) {
+    if (v.length < 2) return "Questo campo non pu\u00f2 restare vuoto.";
+    if (k.startsWith("email") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return "Controllate l'indirizzo email.";
+    if (k === "telefono" && v.replace(/\D/g, "").length < 6) return "Il telefono sembra incompleto.";
+    return "";
+  }
   function pannelloAzienda(box) {
-    const nomi = { telefono: "Telefono", emailFurgoni: "Email allestimento furgoni", emailLavorazioni: "Email lavorazioni metalliche", via: "Via e numero", cap: "CAP", comune: "Comune", provincia: "Provincia (sigla)", ragioneSociale: "Ragione sociale", piva: "Partita IVA" };
-    const bozza = { ...dati.azienda };
-    box.append(el("h2", {}, "Contatti e dati aziendali"), el("p", {}, "Si aggiornano ovunque: home, piè di pagina, privacy, modulo."),
-      ...Object.entries(nomi).map(([k, nome]) => campo(nome, bozza[k], (v) => { bozza[k] = v.trim(); })),
-      bottone("Applica a tutto il sito", () => {
-        const corti = Object.entries(nomi).filter(([k]) => bozza[k].length < 2);
-        if (corti.length) throw new Error("Compilate: " + corti.map((c) => c[1]).join(", "));
-        if (![bozza.emailFurgoni, bozza.emailLavorazioni].every((m) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m))) throw new Error("Controllate gli indirizzi email.");
-        if (bozza.telefono.replace(/\D/g, "").length < 6) throw new Error("Il telefono sembra incompleto.");
-        cambiaAzienda({ ...bozza });
-        rifai();
-      }, { class: "primario" }));
+    box.append(el("h2", {}, "Contatti e dati aziendali"), el("p", {}, "Scrivete e passate al campo seguente: si aggiorna ovunque (home, pi\u00e8 di pagina, privacy, modulo)."));
+    Object.entries(NOMI_DATI).forEach(([k, nome]) => {
+      const esito = el("small", { class: "errore", role: "alert" });
+      const i = el("input", { type: "text", name: k });
+      i.value = dati.azienda[k];
+      i.addEventListener("change", () => {
+        const v = i.value.trim();
+        esito.textContent = controllo(k, v);
+        if (esito.textContent || v === dati.azienda[k]) return;
+        quandoFine();
+        cambiaAzienda({ ...dati.azienda, [k]: v });
+        disegna(); aggiornaStato();
+      });
+      box.append(el("label", { class: "campo" }, el("span", {}, nome), i, esito));
+    });
   }
 
   /* ---------- Basculanti ---------- */
@@ -361,6 +468,7 @@
       for (const [k, v] of Object.entries({ src: m.foto, width: "760", height: "950", loading: "lazy", decoding: "async", alt: "" })) img.setAttribute(k, v);
       const n = d.createElement("span"); n.className = "mod-n"; n.textContent = m.nome;
       const s = d.createElement("span"); s.className = "mod-s"; s.textContent = m.etichetta;
+      if (m.breve) n.textContent = m.breve;
       l.append(r, img, n, s);
       lista.append("\n              ", l);
     });
@@ -388,38 +496,51 @@
     r.checked = true;
     r.dispatchEvent(new Event("change", { bubbles: true }));
   }
-  let aperto = "", attesa = 0;
+  // passa i dati nuovi al sito nell'anteprima, senza ricaricarlo
+  function vivi(id, colore) {
+    allineaModelli();
+    const w = frame.contentWindow;
+    if (pagina !== "index.html" || !w.ZADE || !w.ZADE.aggiorna) return disegna();
+    let testo = JSON.stringify(dati);
+    nuovi.forEach((n, percorso) => { testo = testo.split(percorso).join(n.url); });
+    const lista = w.document.querySelector(".modelli-lista");
+    let elenco = $(".modelli-lista", docs["index.html"]).innerHTML;
+    nuovi.forEach((n, percorso) => { elenco = elenco.split(percorso).join(n.url); });
+    lista.innerHTML = elenco;
+    w.ZADE.aggiorna(JSON.parse(testo), id, colore);
+  }
+  let aperto = "";
   function pannelloModelli(box) {
-    const ridisegnaDopo = (id) => {
-      allineaModelli();
-      clearTimeout(attesa);
-      attesa = setTimeout(() => { disegna(); setTimeout(() => mostraModello(id), 500); }, 700);
-    };
+    const subito = (id, punto) => { vivi(id); if (punto) inVista(punto); };
     box.append(el("h2", {}, "Porte basculanti"), el("p", {}, "Aprite un modello per modificarlo: l'anteprima lo seleziona."));
     dati.modelli.forEach((m, i) => {
-      const scheda = el("details", { class: "scheda", open: aperto === m.id });
-      const mod = (k) => (v) => { m[k] = v; ridisegnaDopo(m.id); };
-      const forma = el("select", { onchange: (e) => { m.forma = e.target.value; ridisegnaDopo(m.id); aggiornaStato(); } },
+      const scheda = el("details", { class: "scheda", name: "modello", open: aperto === m.id });
+      const mod = (k, punto) => (v) => {
+        m[k] = v;
+        if (k === "nome") { delete m.breve; scheda.querySelector("summary").textContent = v; }
+        subito(m.id, punto);
+      };
+      const forma = el("select", { onchange: (e) => { quandoFine(); m.forma = e.target.value; subito(m.id, "#palcoVisore"); aggiornaStato(); } },
         FORME.map(([v, n]) => el("option", { value: v, selected: v === m.forma }, n)));
-      const principale = el("select", { onchange: (e) => { m.colore = e.target.value; ridisegnaDopo(m.id); aggiornaStato(); } },
+      const principale = el("select", { onchange: (e) => { quandoFine(); m.colore = e.target.value; subito(m.id, "#palcoVisore"); aggiornaStato(); } },
         m.colori.map((c) => el("option", { value: c, selected: c === m.colore }, dati.colori[c].nome)));
       scheda.append(
         el("summary", {}, m.nome + (m.visibile ? "" : " (nascosto)")),
-        campo("Nome", m.nome, mod("nome")),
-        campo("Etichetta sotto il nome", m.etichetta, mod("etichetta")),
+        campo("Nome", m.nome, mod("nome", "#sceltaModello label:has(input:checked)")),
+        campo("Etichetta sotto il nome", m.etichetta, mod("etichetta", "#sceltaModello label:has(input:checked)")),
         ...[0, 1].map((n) => {
           const s = m.spec[n] || { t: "", v: "" };
           return el("div", { class: "riga" },
-            el("div", { class: "cresce" }, campo("Caratteristica " + (n + 1), s.t, (v) => { s.t = v; m.spec[n] = s; ridisegnaDopo(m.id); })),
-            el("div", { class: "cresce" }, campo("Valore in grassetto", s.v, (v) => { s.v = v; m.spec[n] = s; ridisegnaDopo(m.id); })));
+            el("div", { class: "cresce" }, campo("Caratteristica " + (n + 1), s.t, (v) => { s.t = v; m.spec[n] = s; subito(m.id, "#schedaSpec"); })),
+            el("div", { class: "cresce" }, campo("Valore in grassetto", s.v, (v) => { s.v = v; m.spec[n] = s; subito(m.id, "#schedaSpec"); })));
         }),
-        campo("Descrizione", m.testo, mod("testo"), { righe: 3 }),
+        campo("Descrizione", m.testo, mod("testo", "#schedaTesto"), { righe: 3 }),
         el("div", { class: "riga" }, el("img", { class: "mini", src: indirizzo(m.foto), alt: "" }),
           bottone("Cambia foto", async () => {
             const file = await scegliFile("image/jpeg,image/png,image/webp");
             if (!file) return;
-            m.foto = await preparaFoto(file, 760, 950, m.foto);
-            allineaModelli(); rifai();
+            await conBlocco("Preparo la foto\u2026", async () => { m.foto = await preparaFoto(file, 760, 950, m.foto); });
+            vivi(m.id); mostraPannello("modelli");
           })),
         campo("Descrizione della foto (per chi non la vede)", m.alt, mod("alt")),
         el("label", { class: "campo" }, el("span", {}, "Forma nel disegno 3D"), forma),
@@ -428,11 +549,11 @@
             if (!si && m.colori.length === 1) { alert("Ogni modello ha almeno un colore."); return rifai(); }
             m.colori = si ? [...m.colori, id] : m.colori.filter((k) => k !== id);
             if (!m.colori.includes(m.colore)) m.colore = m.colori[0];
-            allineaModelli(); rifai();
+            vivi(m.id); mostraPannello("modelli");
           }))),
         el("label", { class: "campo" }, el("span", {}, "Colore mostrato all'inizio"), principale),
-        campo("Nota accanto a “Colore”", m.nota, mod("nota")),
-        spunta("Porta pedonale disponibile", m.pedonale, mod("pedonale")),
+        campo("Nota accanto a “Colore”", m.nota, mod("nota", "#notaColore")),
+        spunta("Porta pedonale disponibile", m.pedonale, mod("pedonale", "#palcoVisore")),
         spunta("Visibile sul sito", m.visibile, (si) => {
           if (!si && dati.modelli.filter((x) => x.visibile).length === 1) { alert("Almeno un modello deve restare visibile."); return rifai(); }
           m.visibile = si; allineaModelli(); rifai();
@@ -455,16 +576,23 @@
       const copia = JSON.parse(JSON.stringify(dati.modelli[0]));
       Object.assign(copia, { id: "m" + Date.now().toString(36), nome: "Nuovo modello", testo: "Descrizione del modello.", alt: "Basculante", visibile: true });
       dati.modelli.push(copia); aperto = copia.id; allineaModelli(); rifai();
+      const s = $("#pannello details[open]"); if (s) s.scrollIntoView({ block: "start" });
     }, { class: "primario" }));
   }
   function pannelloColori(box) {
-    const dopo = () => { salvaDati(); clearTimeout(attesa); attesa = setTimeout(disegna, 700); };
+    // mostra il colore sul visore, con il primo modello che lo usa
+    const dopo = (id) => {
+      salvaDati();
+      const m = dati.modelli.find((x) => x.visibile && x.colori.includes(id));
+      vivi(m && m.id, id);
+      inVista("#palcoVisore");
+    };
     box.append(el("h2", {}, "Colori"), el("p", {}, "La tavolozza da cui ogni modello sceglie i suoi colori."));
     Object.entries(dati.colori).forEach(([id, c]) => {
-      box.append(el("div", { class: "scheda" },
-        campo("Nome completo", c.nome, (v) => { c.nome = v; dopo(); }),
-        campo("Nome breve (sotto la tessera)", c.corto, (v) => { c.corto = v; dopo(); }),
-        campo("Tinta", c.c, (v) => { c.c = v; dopo(); }, { type: "color" }),
+      box.append(el("div", { class: "scheda" }, el("b", {}, c.nome),
+        campo("Nome completo", c.nome, (v) => { c.nome = v; dopo(id); }),
+        campo("Nome breve (sotto la tessera)", c.corto, (v) => { c.corto = v; dopo(id); }),
+        campo("Tinta", c.c, (v) => { c.c = v; dopo(id); }, { type: "color" }),
         bottone("Elimina", () => {
           const usato = dati.modelli.filter((m) => m.colori.includes(id));
           if (usato.length) throw new Error("Colore usato da: " + usato.map((m) => m.nome).join(", "));
@@ -489,6 +617,20 @@
     f.querySelector("img").setAttribute("alt", "Lavoro di ZADE");
     return f;
   }
+  // titolo e testo della didascalia si scrivono anche dal pannello
+  function campiDidascalia(f) {
+    const cap = f.querySelector("figcaption");
+    // il <b> si aggiunge solo scrivendo: aprire il pannello non modifica la pagina
+    const b = cap.querySelector("b") || cap.ownerDocument.createElement("b");
+    const resto = () => Array.from(cap.childNodes).filter((n) => n !== b).map((n) => n.textContent).join("").trim();
+    const scrivi = (t, x) => {
+      b.textContent = t;
+      cap.replaceChildren(b, x);
+      const qui = vivo(f) && vivo(f).querySelector("figcaption");
+      if (qui) { const vb = frame.contentDocument.createElement("b"); vb.textContent = t; qui.replaceChildren(vb, x); qui.scrollIntoView({ behavior: "instant", block: "center" }); }
+    };
+    return [campo("Titolo", b.textContent, (v) => scrivi(v, resto())), campo("Testo", resto(), (v) => scrivi(b.textContent, v))];
+  }
   function schedeFigure(box, gruppo, tipo) {
     const figure = Array.from(gruppo.querySelectorAll(":scope > figure"));
     const muovi = (i, verso) => {
@@ -511,6 +653,7 @@
             if (!confirm("Eliminare questa foto?")) return;
             f.remove(); ripiazza(gruppo, tipo); rifai();
           })),
+        ...campiDidascalia(f),
         campo("Descrizione della foto (per chi non la vede)", img.getAttribute("alt"), (v) => img.setAttribute("alt", v))));
     });
     box.append(bottone("Aggiungi una foto", async () => {
@@ -521,6 +664,7 @@
       if (img.getAttribute("src") === prima) return;
       figure[figure.length - 1].after("\n      ", f);
       ripiazza(gruppo, tipo); rifai();
+      setTimeout(() => { const q = vivo(f); if (q) q.scrollIntoView({ behavior: "instant", block: "center" }); }, 600);
     }, { class: "primario" }));
   }
   function pannelloAllestimenti(box) {
@@ -584,7 +728,7 @@
       box.append(spunta(nome, !$(selettori[0], d).hidden, (si) => {
         selettori.forEach((s) => d.querySelectorAll(s).forEach((n) => { n.hidden = !si; }));
         if (ancora) d.querySelectorAll('a[href="#' + ancora + '"]').forEach((a) => { a.hidden = !si; });
-        rifai();
+        quandoFine(); rifai(); setTimeout(() => vaiA(selettori[0]), 500);
       }));
     });
   }
@@ -606,8 +750,8 @@
     if (nodo.tagName === "VIDEO") {
       box.append(el("h2", {}, "Video"), el("p", {}, "MP4, al massimo 12 MB, senza audio. La copertina si crea da sola."),
         el("img", { src: indirizzo(nodo.getAttribute("poster")), alt: "", style: "width:100%" }),
-        bottone("Cambia il video per computer", async () => { await cambiaVideo(nodo, "data-src-pc"); fatto(); }, { class: "primario" }),
-        bottone("Cambia il video per telefono", async () => { await cambiaVideo(nodo, "data-src-tel"); fatto(); }));
+        bottone("Cambia video", async () => { await cambiaVideo(nodo, ["data-src-pc", "data-src-tel"]); fatto(); }, { class: "primario" }),
+        bottone("Video diverso solo per telefono", async () => { await cambiaVideo(nodo, ["data-src-tel"]); fatto(); }));
     } else {
       box.append(el("h2", {}, "Foto"), el("p", {}, "La foto nuova viene ritagliata al centro nelle stesse proporzioni."),
         el("img", { src: indirizzo(nodo.getAttribute("src")), alt: "", style: "width:100%" }),
@@ -638,8 +782,9 @@
       el("p", {}, "1. Cliccate un testo nell'anteprima e scrivete. Invio per confermare."),
       el("p", {}, "2. Cliccate una foto o un video per cambiarlo."),
       el("p", {}, "3. Con i pulsanti qui sopra gestite contatti, basculanti, gallerie e sezioni."),
-      el("p", {}, "4. “Prova il sito” mostra animazioni e pulsanti come li vede il visitatore."),
-      el("p", {}, "5. Nulla va online finché non premete “Pubblica”.")),
+      el("p", {}, "4. “Prova” mostra animazioni e pulsanti come li vede il visitatore."),
+      el("p", {}, "5. Avete sbagliato? “↶ Annulla” torna indietro di un passo. Mentre scrivete, Esc annulla."),
+      el("p", {}, "6. Nulla va online finché non premete “Pubblica”.")),
     azienda: pannelloAzienda, modelli: pannelloModelli, colori: pannelloColori, allestimenti: pannelloAllestimenti,
     cancelli: pannelloCancelli, garanzie: pannelloGaranzie, sezioni: pannelloSezioni, google: pannelloGoogle
   };
@@ -665,10 +810,9 @@
 
   /* ---------- Barra ---------- */
   $("#pagina").addEventListener("change", (e) => {
-    pagina = e.target.value;
-    frame.contentWindow.scrollTo(0, 0);
-    disegna(); mostraPannello(pannello === "google" ? "google" : "aiuto");
+    vaiPagina(e.target.value); mostraPannello(pannello === "google" ? "google" : "aiuto");
   });
+  $("#indietro").addEventListener("click", indietro);
   document.querySelectorAll("[data-vista]").forEach((b) => b.addEventListener("click", () => {
     vista = b.dataset.vista;
     document.querySelectorAll("[data-vista]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
@@ -686,30 +830,43 @@
     r.onload = () => ok(r.result.slice(r.result.indexOf(",") + 1));
     r.readAsDataURL(blob);
   });
-  $("#pubblica").addEventListener("click", async () => {
-    if (!confirm("Pubblicare le modifiche? Saranno online tra un paio di minuti.")) return;
-    occupato = true; aggiornaStato("Pubblicazione in corso…");
-    let esito = "";
-    try {
-      const pagine = PAGINE.filter(paginaCambiata).map((p) => ({ path: p, testo: scrivi(docs[p]) }));
-      const tutto = PAGINE.map((p) => scrivi(docs[p])).join("");
-      const file = [];
-      // solo i file nuovi ancora usati da una pagina
-      for (const [path, n] of nuovi) {
-        if (tutto.includes(path)) file.push({ path, sha: (await api("/blob", { method: "POST", body: JSON.stringify({ content: await inBase64(n.blob), encoding: "base64" }) })).sha });
+  /* aspetta che GitHub Pages serva davvero la pagina nuova */
+  let attesaOnline = 0;
+  async function quandoOnline(path, testo, sha) {
+    const giro = ++attesaOnline;
+    for (let i = 0; i < 40 && giro === attesaOnline; i++) {
+      await new Promise((ok) => setTimeout(ok, i ? 8000 : 2000));
+      const r = await fetch(SITO + path + "?v=" + sha, { cache: "no-store" }).catch(() => null);
+      if (r && r.ok && (await r.text()).replace(/\r\n/g, "\n") === testo && giro === attesaOnline) {
+        $("#online").href = SITO + (path === "index.html" ? "" : path) + "?v=" + sha;
+        $("#online").hidden = false;
+        if (!cambiato()) $("#stato").textContent = "Online adesso";
+        return;
       }
-      for (const p of pagine) {
-        file.push({ path: p.path, sha: (await api("/blob", { method: "POST", body: JSON.stringify({ content: p.testo, encoding: "utf-8" }) })).sha });
-      }
-      // foto e video sostituiti o tolti escono dal sito (restano nella storia del repository)
-      fileDaEliminare(PAGINE.map((p) => iniziali[p]), PAGINE.map((p) => scrivi(docs[p]))).forEach((path) => file.push({ path, sha: null }));
-      base = (await api("/pubblica", { method: "POST", body: JSON.stringify({ base, files: file }) })).sha;
-      pagine.forEach((p) => { iniziali[p.path] = scrivi(docs[p.path]); });
-      esito = "Pubblicato: online tra un paio di minuti";
-    } catch (err) {
-      alert("Pubblicazione non riuscita. " + err.message);
     }
-    occupato = false; aggiornaStato(esito);
+  }
+  $("#pubblica").addEventListener("click", async () => {
+    const cambiate = PAGINE.filter(paginaCambiata).map((p) => $('#pagina option[value="' + p + '"]').textContent);
+    if (!confirm("Pubblicare le modifiche a: " + cambiate.join(", ") + "?")) return;
+    let fatto = null;
+    await conBlocco("Pubblicazione in corso\u2026", async () => {
+      try {
+        const dopo = {};
+        PAGINE.forEach((p) => { dopo[p] = scrivi(docs[p]); });
+        fatto = await pubblicaBozza({ api, base, pagine: PAGINE, prima: { ...iniziali }, dopo, nuovi, normalizza: (t) => scrivi(analizza(t)), inBase64 });
+        base = fatto.sha;
+        fatto.caricati.forEach((p) => { nuovi.get(p).pubblicato = true; });
+        fatto.eliminati.forEach((p) => { if (nuovi.has(p)) nuovi.get(p).pubblicato = false; });
+        const prima = PAGINE.find((p) => fatto.pagine[p] !== iniziali[p]) || "index.html";
+        PAGINE.forEach((p) => { iniziali[p] = fatto.pagine[p]; });
+        storia = []; // tornare indietro oltre una pubblicazione richiamerebbe file gia' eliminati
+        $("#online").hidden = true;
+        quandoOnline(prima, fatto.pagine[prima], fatto.sha);
+      } catch (err) {
+        alert("Pubblicazione non riuscita. " + err.message);
+      }
+    });
+    if (fatto) aggiornaStato("Pubblicato, in arrivo online\u2026");
   });
 
   new ResizeObserver(adatta).observe($("#scena"));

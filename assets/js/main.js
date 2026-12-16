@@ -293,10 +293,14 @@
   /* ---------- Visore delle basculanti ---------- */
   // modelli e colori stanno nel blocco dati di index.html (li modifica il CMS)
   var MOD = {};
+  function leggiModelli() {
+  MOD = {};
   DATI.modelli.forEach(function (m) {
     var fin = m.colori.map(function (id) { var c = DATI.colori[id]; return { id: id, corto: c.corto, nome: c.nome, c: c.c, legno: c.legno, metal: c.metal }; });
     MOD[m.id] = { nome: m.nome, forma: m.forma, spec: m.spec, testo: m.testo, foto: m.foto, alt: m.alt, fin: fin, def: m.colore, nota: m.nota, noPed: !m.pedonale };
   });
+  }
+  leggiModelli();
   function finDef(m) { return m.fin.filter(function (f) { return f.id === m.def; })[0] || m.fin[0]; }
   var primo = (document.querySelector('input[name="modello"][value]:checked') || {}).value || DATI.modelli[0].id;
   var stato = { model: primo, fin: finDef(MOD[primo]), ped: true };
@@ -368,6 +372,19 @@
     portaNelModulo();
   });
   disegnaColori(); aggiornaVisore(true);
+  // usata dal CMS: nuovi dati senza ricaricare la pagina
+  window.ZADE.aggiorna = function (dati, id, colore) {
+    DATI = dati; leggiModelli();
+    if (MOD[id]) stato.model = id;
+    if (!MOD[stato.model]) stato.model = DATI.modelli[0].id;
+    var m = MOD[stato.model];
+    stato.fin = m.fin.filter(function (f) { return f.id === (colore || stato.fin.id); })[0] || finDef(m);
+    if (!colore) stato.fin = finDef(m);
+    var r = document.querySelector('input[name="modello"][value="' + stato.model + '"]');
+    if (r) r.checked = true;
+    foto.removeAttribute("src");
+    disegnaColori(); aggiornaVisore(true);
+  };
 
   /* ---------- Dal visore al modulo ----------
      Appena l'utente tocca il visore (modello, colore, pedonale, aperta/chiusa) la sua basculante
@@ -470,15 +487,26 @@
     var go = function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1); })(fn, { timeout: 900 }); };
     if (document.readyState === "complete") go(); else window.addEventListener("load", go);
   }
-  quandoPronto(caricaScena);
+  // la scena 3D (Three.js) si scarica quando ci si avvicina al visore
+  quandoPronto(function () {
+    if (!("IntersectionObserver" in window)) return caricaScena();
+    var vicino = new IntersectionObserver(function (e) {
+      if (!e.some(function (x) { return x.isIntersecting; })) return;
+      vicino.disconnect(); caricaScena();
+    }, { rootMargin: "150% 0px" });
+    vicino.observe(palcoVis);
+  });
 
   /* Foto: dopo il caricamento si scaricano anche quelle piu' in basso, cosi' saltando con
      le ancore non compaiono riquadri vuoti */
-  window.addEventListener("load", function () {
+  var anticipa = function () {
+    ["scroll", "pointerdown", "keydown"].forEach(function (t) { window.removeEventListener(t, anticipa); });
+    if (navigator.connection && (navigator.connection.saveData || /2g|3g/.test(navigator.connection.effectiveType))) return;
     setTimeout(function () {
       document.querySelectorAll('img[loading="lazy"]').forEach(function (img) { img.loading = "eager"; });
-    }, 1200);
-  });
+    }, 300);
+  };
+  ["scroll", "pointerdown", "keydown"].forEach(function (t) { window.addEventListener(t, anticipa, { passive: true }); });
 
   if (reduce || !window.gsap || !window.ScrollTrigger) return;
 

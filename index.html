@@ -380,18 +380,18 @@
             <p id="conferma-testo"></p>
             <p>Se avete disegni o foto, allegateli alla mail prima di inviarla.</p>
             <div class="cta-row">
-              <a class="btn btn--ink" id="riapri" href="mailto:info@zadelavorazioni.it">Aprite di nuovo la mail<span class="ico" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg><svg viewBox="0 0 16 16" fill="none" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></span></a>
+              <a data-email="lavorazioni" class="btn btn--ink" id="riapri" href="mailto:info@zadelavorazioni.it">Aprite di nuovo la mail<span class="ico" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg><svg viewBox="0 0 16 16" fill="none" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></span></a>
               <button class="link-sec" type="button" id="copia">Copiate il testo<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></button>
             </div>
-            <p class="aiuto">La mail non si &egrave; aperta? Copiate il testo e mandatelo a <a class="ulink" id="conferma-mail" href="mailto:info@zadelavorazioni.it">info@zadelavorazioni.it</a>.</p>
+            <p class="aiuto">La mail non si &egrave; aperta? Copiate il testo e mandatelo a <a data-email="lavorazioni" class="ulink" id="conferma-mail" href="mailto:info@zadelavorazioni.it">info@zadelavorazioni.it</a>.</p>
             <textarea id="conferma-corpo" rows="6" readonly aria-label="Testo della richiesta"></textarea>
             <button class="link-sec" type="button" id="nuova">Scrivete un&#39;altra richiesta<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></button>
           </div>
         </form>
         <aside class="con-side" aria-label="Recapiti">
           <div data-reveal><span class="mono">Telefono</span><a class="tel-big" href="tel:+390422779636">0422 779636</a></div>
-          <div data-reveal><span class="mono">Allestimento furgoni</span><a class="ulink" href="mailto:info@zadeallestimenti.it">info@zadeallestimenti.it</a></div>
-          <div data-reveal><span class="mono">Lavorazioni metalliche</span><a class="ulink" href="mailto:info@zadelavorazioni.it">info@zadelavorazioni.it</a></div>
+          <div data-reveal><span class="mono">Allestimento furgoni</span><a data-email="furgoni" class="ulink" href="mailto:info@zadeallestimenti.it">info@zadeallestimenti.it</a></div>
+          <div data-reveal><span class="mono">Lavorazioni metalliche</span><a data-email="lavorazioni" class="ulink" href="mailto:info@zadelavorazioni.it">info@zadelavorazioni.it</a></div>
           <div data-reveal><span class="mono">Officina</span><address>Via Alessandro Platone 13/A<br>31040 Nervesa della Battaglia (TV)</address>
             <a class="link-sec" href="https://www.google.com/maps/search/?api=1&amp;query=Via%20Alessandro%20Platone%2013%2FA%2C%2031040%20Nervesa%20della%20Battaglia%20TV" target="_blank" rel="noopener">Apri in Google Maps<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></div>
         </aside>
@@ -406,12 +406,12 @@
     <div class="foot-righe">
       <div class="foot-col">
         <a class="ulink" href="#furgoni">Allestimento furgoni</a>
-        <a class="ulink" href="mailto:info@zadeallestimenti.it">info@zadeallestimenti.it</a>
+        <a data-email="furgoni" class="ulink" href="mailto:info@zadeallestimenti.it">info@zadeallestimenti.it</a>
       </div>
       <div class="foot-col">
         <a class="ulink" href="#basculanti">Porte basculanti</a>
         <a class="ulink" href="#cancelli">Cancelli e ringhiere</a>
-        <a class="ulink" href="mailto:info@zadelavorazioni.it">info@zadelavorazioni.it</a>
+        <a data-email="lavorazioni" class="ulink" href="mailto:info@zadelavorazioni.it">info@zadelavorazioni.it</a>
       </div>
       <div class="foot-col">
         <a class="ulink" href="https://www.google.com/maps/search/?api=1&amp;query=Via%20Alessandro%20Platone%2013%2FA%2C%2031040%20Nervesa%20della%20Battaglia%20TV" target="_blank" rel="noopener">Via Alessandro Platone 13/A, Nervesa della Battaglia (TV)</a>
@@ -647,7 +647,8 @@
    ],
    "colore": "legno-chiaro",
    "nota": "un esempio di finitura",
-   "pedonale": true
+   "pedonale": true,
+   "breve": "Simil legno"
   },
   {
    "id": "legno",

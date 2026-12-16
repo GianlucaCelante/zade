@@ -1,3 +1,4 @@
 .env*
 .dev.vars*
 .wrangler/
+.playwright-mcp/

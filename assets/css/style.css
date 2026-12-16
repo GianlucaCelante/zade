@@ -748,7 +748,7 @@ a, button { touch-action: manipulation; -webkit-tap-highlight-color: transparent
 
   .visore-pannello { grid-column: 1; padding: 16px 0 0; gap: 14px; }
   .visore-pannello > * { padding-inline: var(--gl) var(--gr); }
-  .visore h3 { order: 1; font-size: clamp(1.45rem, 6.4vw, 1.9rem); }
+  .visore-pannello h3 { order: 1; font-size: clamp(1.45rem, 6.4vw, 1.9rem); }
   .vis-tab { order: 3; display: grid; grid-template-columns: 1fr 1fr; margin-inline: var(--gl) var(--gr); padding: 0; border: 1px solid var(--ink); }
   .vis-tab button { min-height: 46px; font-weight: 500; font-size: 1rem; color: var(--ink); background: var(--paper); transition: background-color .3s var(--ease), color .3s var(--ease); }
   .vis-tab button[aria-selected="true"] { background: var(--ink); color: var(--light); }
@@ -801,3 +801,5 @@ a, button { touch-action: manipulation; -webkit-tap-highlight-color: transparent
 .c-x .ph { aspect-ratio: 4 / 3; }
 .c-x:nth-of-type(3n+1) { grid-column: 6 / span 4; }
 @media (max-width: 860px) { .f-x, .c-x, .c-x:nth-of-type(3n+1) { grid-column: 1; } }
+/* modulo su telefono: stesso spazio sotto ogni campo */
+@media (max-width: 860px) { .modulo .riga { gap: 14px; } .modulo .riga .campo:not(:has(.errore)) { padding-bottom: 1.45em; } }
