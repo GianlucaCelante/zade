@@ -797,9 +797,10 @@ a, button { touch-action: manipulation; -webkit-tap-highlight-color: transparent
 [hidden] { display: none !important; }
 .f-x { grid-column: span 6; }
 .f-x .ph { aspect-ratio: 4 / 3; }
-.c-x { grid-column: span 4; }
+/* le foto aggiunte restano a destra del titolo, a coppie */
+.c-x { grid-column: 6 / span 4; }
 .c-x .ph { aspect-ratio: 4 / 3; }
-.c-x:nth-of-type(3n+1) { grid-column: 6 / span 4; }
-@media (max-width: 860px) { .f-x, .c-x, .c-x:nth-of-type(3n+1) { grid-column: 1; } }
+.c-x:nth-of-type(odd) { grid-column: 10 / span 3; }
+@media (max-width: 860px) { .f-x, .c-x, .c-x:nth-of-type(odd) { grid-column: 1; } }
 /* modulo su telefono: stesso spazio sotto ogni campo */
 @media (max-width: 860px) { .modulo .riga { gap: 14px; } .modulo .riga .campo:not(:has(.errore)) { padding-bottom: 1.45em; } }

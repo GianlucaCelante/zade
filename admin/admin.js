@@ -662,13 +662,14 @@
     return f;
   }
   // titolo e testo della didascalia si scrivono anche dal pannello
-  function campiDidascalia(f) {
+  function campiDidascalia(f, intestazione) {
     const cap = f.querySelector("figcaption");
     // il <b> si aggiunge solo scrivendo: aprire il pannello non modifica la pagina
     const b = cap.querySelector("b") || cap.ownerDocument.createElement("b");
     const resto = () => Array.from(cap.childNodes).filter((n) => n !== b).map((n) => n.textContent).join("").trim();
     const scrivi = (t, x) => {
       b.textContent = t;
+      intestazione.textContent = t;
       cap.replaceChildren(b, x);
       const qui = vivo(f) && vivo(f).querySelector("figcaption");
       if (qui) { const vb = frame.contentDocument.createElement("b"); vb.textContent = t; qui.replaceChildren(vb, x); qui.scrollIntoView({ behavior: "instant", block: "center" }); }
@@ -686,9 +687,10 @@
     };
     figure.forEach((f, i) => {
       const img = f.querySelector("img");
+      const intestazione = el("span", { class: "cresce" }, f.querySelector("figcaption b")?.textContent || "");
       box.append(el("div", { class: "scheda" },
         el("div", { class: "riga" }, el("img", { class: "mini", src: indirizzo(img.getAttribute("src")), alt: "" }),
-          el("span", { class: "cresce" }, f.querySelector("figcaption b").textContent)),
+          intestazione),
         el("div", { class: "riga" },
           bottone("Cambia foto", async () => { await cambiaFoto(img); rifai(); }),
           bottone("Su", () => muovi(i, -1)), bottone("Giù", () => muovi(i, 1)),
@@ -697,7 +699,7 @@
             if (!confirm("Eliminare questa foto?")) return;
             f.remove(); ripiazza(gruppo, tipo); rifai();
           })),
-        ...campiDidascalia(f),
+        ...campiDidascalia(f, intestazione),
         campo("Descrizione della foto (per chi non la vede)", img.getAttribute("alt"), (v) => img.setAttribute("alt", v))));
     });
     box.append(bottone("Aggiungi una foto", async () => {
