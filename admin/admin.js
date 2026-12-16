@@ -620,7 +620,7 @@
     const v = { attuale: "", nuova: "", ripeti: "" };
     const uno = (k, nome, auto) => campo(nome, "", (x) => { v[k] = x; }, { type: "password", autocomplete: auto });
     const esito = el("p", { role: "status" });
-    box.append(el("h2", {}, "Cambia password"), el("p", {}, "Almeno 12 caratteri. Vale subito; gli altri dispositivi collegati dovranno rientrare."),
+    box.append(el("h2", {}, "Cambia password"), el("p", {}, "Almeno 12 caratteri. Entro un minuto vale ovunque e gli altri dispositivi collegati dovranno rientrare."),
       uno("attuale", "Password attuale", "current-password"), uno("nuova", "Nuova password", "new-password"), uno("ripeti", "Ripetete la nuova password", "new-password"),
       bottone("Cambia password", async () => {
         if (v.nuova.length < 12) throw new Error("La nuova password deve avere almeno 12 caratteri.");
