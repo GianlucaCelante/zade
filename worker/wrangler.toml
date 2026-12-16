@@ -7,6 +7,10 @@ REPO = "GianlucaCelante/zade"
 BRANCH = "main"
 ORIGINE = "https://gianlucacelante.github.io"
 
+# password cambiata dal cliente (il namespace viene creato al primo deploy)
+[[kv_namespaces]]
+binding = "DATI"
+
 # al massimo 5 tentativi di password al minuto per indirizzo
 [[ratelimits]]
 name = "LIMITE"

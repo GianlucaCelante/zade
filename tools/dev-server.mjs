@@ -12,6 +12,8 @@ const radice = path.resolve(process.argv[2] || ".");
 const porta = +process.argv[3] || 8787;
 const { default: worker } = await import(pathToFileURL(path.join(radice, "worker/worker.js")));
 const env = { PASSWORD: "prova-locale", CHIAVE: "chiave-di-prova", GITHUB_TOKEN: "finto", REPO: "locale/zade", BRANCH: "main", ORIGINE: "http://localhost:" + porta };
+const kv = new Map();
+env.DATI = { get: async (k, tipo) => kv.has(k) ? (tipo === "json" ? JSON.parse(kv.get(k)) : kv.get(k)) : null, put: async (k, v) => { kv.set(k, v); } };
 
 const sha = (x) => createHash("sha1").update(x).digest("hex");
 let testa = sha("inizio");

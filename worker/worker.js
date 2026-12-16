@@ -1,15 +1,15 @@
 /* Servizio di pubblicazione del CMS ZADE (Cloudflare Worker).
    Controlla la password e scrive sul repository: il token GitHub resta qui.
    Segreti: PASSWORD, CHIAVE (stringa casuale lunga), GITHUB_TOKEN.
-   Variabili: REPO, BRANCH, ORIGINE. Vedi wrangler.toml. */
+   Variabili: REPO, BRANCH, ORIGINE. KV: DATI. Vedi wrangler.toml. */
 
 const PERCORSI = /^(index\.html|privacy-policy\.html|cookie-policy\.html|assets\/(img|vid)\/[\w-]+\.(webp|jpg|mp4))$/;
 const DURATA = 8 * 3600 * 1000;
 const testo = new TextEncoder();
 
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
-async function firma(env, messaggio) {
-  const chiave = await crypto.subtle.importKey("raw", testo.encode(env.CHIAVE + "|" + env.PASSWORD), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+async function firma(segreto, messaggio) {
+  const chiave = await crypto.subtle.importKey("raw", testo.encode(segreto), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return b64(await crypto.subtle.sign("HMAC", chiave, testo.encode(messaggio)));
 }
 // confronto a tempo costante
@@ -19,9 +19,26 @@ function uguali(a, b) {
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
 }
-async function autorizzato(req, env) {
+/* La password scelta dal cliente sta in KV come impronta (HMAC con CHIAVE e un sale).
+   Finche' non la cambia vale il segreto PASSWORD; cancellando la voce "password" da KV si torna a quello. */
+async function accesso(env) {
+  const salvata = await env.DATI.get("password", "json");
+  return salvata || { sale: "", h: await firma(env.CHIAVE, "|" + env.PASSWORD) };
+}
+const giusta = async (env, a, password) => uguali(await firma(env.CHIAVE, a.sale + "|" + password), a.h);
+// la firma dei token dipende dalla password: cambiandola, le sessioni aperte decadono
+async function nuovoToken(env, a) {
+  const scadenza = String(Date.now() + DURATA);
+  return scadenza + "." + await firma(env.CHIAVE + "|" + a.h, scadenza);
+}
+async function limita(req, env) {
+  if (!env.LIMITE) return;
+  const { success } = await env.LIMITE.limit({ key: req.headers.get("CF-Connecting-IP") || "?" });
+  if (!success) throw new Errore(429, "Troppi tentativi: aspettate un minuto.");
+}
+async function autorizzato(req, env, a) {
   const [scadenza, f] = (req.headers.get("Authorization") || "").replace(/^Bearer /, "").split(".");
-  return !!f && +scadenza > Date.now() && uguali(f, await firma(env, scadenza));
+  return !!f && +scadenza > Date.now() && uguali(f, await firma(env.CHIAVE + "|" + a.h, scadenza));
 }
 
 class Errore extends Error {
@@ -49,18 +66,28 @@ async function gestisci(req, env) {
   const url = new URL(req.url);
   const rotta = req.method + " " + url.pathname.replace(/^\/api/, "");
 
+  const a = await accesso(env);
   if (rotta === "POST /login") {
-    if (env.LIMITE) {
-      const { success } = await env.LIMITE.limit({ key: req.headers.get("CF-Connecting-IP") || "?" });
-      if (!success) throw new Errore(429, "Troppi tentativi: aspettate un minuto.");
-    }
+    await limita(req, env);
     const { password = "" } = await req.json().catch(() => ({}));
-    if (!uguali(await firma(env, "p:" + password), await firma(env, "p:" + env.PASSWORD))) throw new Errore(401, "Password errata.");
-    const scadenza = String(Date.now() + DURATA);
-    return Response.json({ token: scadenza + "." + await firma(env, scadenza) });
+    if (!await giusta(env, a, password)) throw new Errore(401, "Password errata.");
+    return Response.json({ token: await nuovoToken(env, a) });
   }
 
-  if (!await autorizzato(req, env)) throw new Errore(401, "Accesso richiesto.");
+  if (!await autorizzato(req, env, a)) throw new Errore(401, "Accesso richiesto.");
+
+  if (rotta === "POST /password") {
+    await limita(req, env);
+    const { attuale = "", nuova = "" } = await req.json().catch(() => ({}));
+    // 403 e non 401: la sessione resta valida
+    if (!await giusta(env, a, attuale)) throw new Errore(403, "La password attuale non \u00e8 corretta.");
+    if (typeof nuova !== "string" || nuova.length < 12 || nuova.length > 200) throw new Errore(400, "La nuova password deve avere almeno 12 caratteri.");
+    const sale = crypto.randomUUID();
+    const salvata = { sale, h: await firma(env.CHIAVE, sale + "|" + nuova) };
+    await env.DATI.put("password", JSON.stringify(salvata));
+    return Response.json({ token: await nuovoToken(env, salvata) });
+  }
+
   const ramo = env.BRANCH || "main";
 
   if (rotta === "GET /stato") return Response.json({ sha: (await gh(env, "/git/ref/heads/" + ramo)).object.sha });
@@ -106,7 +133,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     let res;
     try {
-      if (!env.PASSWORD || !env.CHIAVE || !env.GITHUB_TOKEN) throw new Errore(500, "Servizio non configurato.");
+      if (!env.PASSWORD || !env.CHIAVE || !env.GITHUB_TOKEN || !env.DATI) throw new Errore(500, "Servizio non configurato.");
       res = await gestisci(req, env);
     } catch (e) {
       res = Response.json({ errore: e.stato ? e.message : "Errore del servizio." }, { status: e.stato || 500 });

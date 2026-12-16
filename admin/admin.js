@@ -616,7 +616,24 @@
     }
   }
 
+  function pannelloPassword(box) {
+    const v = { attuale: "", nuova: "", ripeti: "" };
+    const uno = (k, nome, auto) => campo(nome, "", (x) => { v[k] = x; }, { type: "password", autocomplete: auto });
+    const esito = el("p", { role: "status" });
+    box.append(el("h2", {}, "Cambia password"), el("p", {}, "Almeno 12 caratteri. Vale subito; gli altri dispositivi collegati dovranno rientrare."),
+      uno("attuale", "Password attuale", "current-password"), uno("nuova", "Nuova password", "new-password"), uno("ripeti", "Ripetete la nuova password", "new-password"),
+      bottone("Cambia password", async () => {
+        if (v.nuova.length < 12) throw new Error("La nuova password deve avere almeno 12 caratteri.");
+        if (v.nuova !== v.ripeti) throw new Error("Le due nuove password non coincidono.");
+        token = (await api("/password", { method: "POST", body: JSON.stringify({ attuale: v.attuale, nuova: v.nuova }) })).token;
+        sessionStorage.setItem("zade-token", token);
+        box.querySelectorAll("input").forEach((i) => { i.value = ""; });
+        esito.textContent = "Password cambiata.";
+      }, { class: "primario" }), esito);
+  }
+
   const PANNELLI = {
+    password: pannelloPassword,
     aiuto: (box) => box.append(el("h2", {}, "Come funziona"),
       el("p", {}, "1. Cliccate un testo nell'anteprima e scrivete. Invio per confermare."),
       el("p", {}, "2. Cliccate una foto o un video per cambiarlo."),

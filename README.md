@@ -28,4 +28,7 @@ Poi aprite http://localhost:8787/admin/ (password di prova: `prova-locale`).
 3. Scrivere in `admin/config.js` l'indirizzo restituito da `deploy`, poi commit e push.
 
 Se il sito cambia dominio, aggiornare `ORIGINE` in `worker/wrangler.toml` e rifare `deploy`.
+Il cliente cambia la password da `/admin`. Se la dimentica:
+`npx wrangler kv key delete password --binding DATI --remote`, e torna valida quella del segreto `PASSWORD`.
+
 Il token GitHub scade: quando succede, la pubblicazione dà errore e va sostituito.
